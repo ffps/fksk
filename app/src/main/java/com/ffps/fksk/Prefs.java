@@ -20,6 +20,7 @@ final class Prefs {
     static final String APPS_PAUSE = "apps_pause";
     static final String LAST_APPS = "last_apps_run";
     static final String HW_ACCEL = "hw_accel";
+    static final String ALLOW_FILE_NETWORK = "allow_file_network";
     static final String CLEANUP_HOURS = "cleanup_hours";
     static final String HEALTH_MINUTES = "health_minutes";
     static final String HEALTH_VIEW = "health_view";

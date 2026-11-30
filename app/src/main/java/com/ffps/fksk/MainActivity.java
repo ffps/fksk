@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private int retryPause = Prefs.DEF_RETRY_PAUSE;
     private boolean ignoreSsl;
     private boolean pullRefresh = true;
+    private boolean fileNetwork;
+    private boolean fileSettingsChanged;
 
     private String launchApp = "";
 
@@ -118,6 +120,7 @@ public class MainActivity extends Activity {
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         }
         lastCleanup = SystemClock.elapsedRealtime();
+        getExternalFilesDir(null); // создаёт папку приложения во внешней памяти: сюда можно положить локальную страницу
         if (Prefs.getInt(prefs, Prefs.HEALTH_MINUTES, Prefs.DEF_HEALTH_MINUTES) > 0) {
             writeHealth(bootPending ? "boot_start" : "app_start");
         }
@@ -162,6 +165,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
+        applyFileSettings();
         // долгое нажатие на экран открывает настройки
         web.setOnLongClickListener(v -> {
             openSettings();
@@ -229,7 +233,7 @@ public class MainActivity extends Activity {
                 autoOpenedSettings = true;
                 openSettings();
             }
-        } else if (!started || !url.equals(oldUrl) || (showingError && !retryPending)) {
+        } else if (!started || !url.equals(oldUrl) || fileSettingsChanged || (showingError && !retryPending)) {
             started = true;
             reloadNow();
         }
@@ -268,6 +272,21 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * Страницы с адресом file://: доступ к файлам включён всегда, запросы к сети из таких страниц
+     * разрешаются настройкой. Возвращает true, если настройка изменилась (страницу нужно загрузить заново).
+     */
+    private boolean applyFileSettings() {
+        boolean network = prefs.getBoolean(Prefs.ALLOW_FILE_NETWORK, false);
+        boolean changed = network != fileNetwork;
+        fileNetwork = network;
+        WebSettings s = web.getSettings();
+        s.setAllowFileAccess(true); // на Android 11+ при targetSdk 33 по умолчанию выключен, без него file:// не открывается
+        s.setAllowFileAccessFromFileURLs(network);
+        s.setAllowUniversalAccessFromFileURLs(network);
+        return changed;
+    }
+
     private void readSettings() {
         String u = prefs.getString(Prefs.URL, "").trim();
         if (u.equals("http://") || u.equals("https://")) {
@@ -282,6 +301,7 @@ public class MainActivity extends Activity {
         retryPause = Math.max(1, Prefs.getInt(prefs, Prefs.RETRY_PAUSE, Prefs.DEF_RETRY_PAUSE));
         ignoreSsl = prefs.getBoolean(Prefs.IGNORE_SSL, false);
         pullRefresh = prefs.getBoolean(Prefs.PULL_REFRESH, true);
+        fileSettingsChanged = applyFileSettings();
         launchApp = prefs.getString(Prefs.LAUNCH_APP, "").trim();
     }
 
