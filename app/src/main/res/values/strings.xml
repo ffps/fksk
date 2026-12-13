@@ -106,6 +106,10 @@
     <string name="pref_file_network_title">Запросы к сети из локальных страниц</string>
     <string name="pref_file_network_summary">Разрешает странице, открытой по file://, обращаться к серверам по http (иначе WebView блокирует такие запросы). Ослабляет защиту: включайте только для своих страниц.</string>
 
+    <string name="pref_forward_title">Лаунчер для передачи управления</string>
+    <string name="pref_forward_summary">Если адрес страницы не задан, киоск запускает этот лаунчер и закрывается (для использования в качестве менеджера авто-запуска приложений). Сейчас: %1$s</string>
+    <string name="err_forward">Не удалось запустить выбранный лаунчер. Долго нажмите на экран или нажмите «Меню», чтобы открыть настройки.</string>
+
     <string name="not_set">не задано</string>
     <string name="schedule_off">выключено</string>
     <string name="retry_unlimited">0 — без ограничений</string>

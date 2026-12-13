@@ -29,6 +29,7 @@ public class SettingsActivity extends PreferenceActivity
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         addPreferencesFromResource(R.xml.preferences);
         populateApps((ListPreference) findPreference(Prefs.LAUNCH_APP));
+        populateHomeApps((ListPreference) findPreference(Prefs.FORWARD_APP));
 
         findPreference(Prefs.SCHEDULE).setOnPreferenceChangeListener(
                 (p, v) -> check(Schedule.isValid(str(v)), R.string.toast_bad_schedule));
@@ -118,6 +119,11 @@ public class SettingsActivity extends PreferenceActivity
         boolean noApp = appName == null || app.getValue() == null || app.getValue().length() == 0;
         app.setSummary(getString(R.string.pref_launch_app_summary,
                 noApp ? getString(R.string.not_set) : appName.toString()));
+        ListPreference forward = (ListPreference) findPreference(Prefs.FORWARD_APP);
+        CharSequence forwardName = forward.getEntry();
+        boolean noForward = forwardName == null || forward.getValue() == null || forward.getValue().length() == 0;
+        forward.setSummary(getString(R.string.pref_forward_summary,
+                noForward ? getString(R.string.not_set) : forwardName.toString()));
         Preference overlay = findPreference(Prefs.OVERLAY);
         if (Build.VERSION.SDK_INT < 29) {
             overlay.setEnabled(false);
@@ -135,6 +141,20 @@ public class SettingsActivity extends PreferenceActivity
         findPreference(Prefs.HEALTH_VIEW).setSummary(logSize <= 0
                 ? getString(R.string.log_not_created, HealthLog.location(this))
                 : getString(R.string.log_file_info, HealthLog.location(this), (logSize + 1023) / 1024));
+    }
+
+    private void populateHomeApps(ListPreference lp) {
+        List<String[]> apps = AppUtil.listHomeApps(this);
+        CharSequence[] entries = new CharSequence[apps.size() + 1];
+        CharSequence[] values = new CharSequence[apps.size() + 1];
+        entries[0] = getString(R.string.not_set);
+        values[0] = "";
+        for (int i = 0; i < apps.size(); i++) {
+            entries[i + 1] = apps.get(i)[0];
+            values[i + 1] = apps.get(i)[1];
+        }
+        lp.setEntries(entries);
+        lp.setEntryValues(values);
     }
 
     private void populateApps(ListPreference lp) {

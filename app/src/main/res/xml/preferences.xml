@@ -7,6 +7,12 @@
         android:key="url"
         android:title="@string/pref_url_title" />
 
+    <ListPreference
+        android:defaultValue=""
+        android:dialogTitle="@string/pref_forward_title"
+        android:key="forward_app"
+        android:title="@string/pref_forward_title" />
+
     <EditTextPreference
         android:defaultValue="0"
         android:dialogMessage="@string/pref_retry_count_dialog"

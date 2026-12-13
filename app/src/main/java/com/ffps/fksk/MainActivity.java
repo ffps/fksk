@@ -67,6 +67,9 @@ public class MainActivity extends Activity {
     private int cleanups;
     private boolean started;
     private boolean autoOpenedSettings;
+    private String forwardApp = "";
+    private boolean sequenceRunning;
+    private boolean manualLaunch; // окно открыто нажатием на значок приложения, а не кнопкой Home или при загрузке
     private int attempt;
     private int gen;
     private boolean loadFailed;
@@ -106,6 +109,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        manualLaunch = isManualLaunch(getIntent());
         if (!bootChecked) {
             bootChecked = true;
             if (Boot.isNewBoot(this, prefs)) {
@@ -216,6 +220,20 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        manualLaunch = isManualLaunch(intent);
+        if (manualLaunch) {
+            autoOpenedSettings = false; // открыли значком: при пустом адресе снова показываем настройки
+        }
+    }
+
+    private static boolean isManualLaunch(Intent intent) {
+        return intent != null && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (prefs.getBoolean(Prefs.HW_ACCEL, true) != hwAccelApplied) {
@@ -227,11 +245,15 @@ public class MainActivity extends Activity {
         String oldUrl = url;
         readSettings();
 
+        // режим передачи управления: адрес не задан, лаунчер выбран, окно открыто не значком приложения
+        final boolean passThrough = url.length() == 0 && forwardApp.length() > 0 && !manualLaunch;
         if (url.length() == 0) {
-            showPage(getString(R.string.err_no_url_title), getString(R.string.err_no_url));
-            if (!autoOpenedSettings) {
-                autoOpenedSettings = true;
-                openSettings();
+            if (!passThrough) {
+                showPage(getString(R.string.err_no_url_title), getString(R.string.err_no_url));
+                if (!autoOpenedSettings) {
+                    autoOpenedSettings = true;
+                    openSettings();
+                }
             }
         } else if (!started || !url.equals(oldUrl) || fileSettingsChanged || (showingError && !retryPending)) {
             started = true;
@@ -249,6 +271,10 @@ public class MainActivity extends Activity {
         if (bootPending) {
             bootPending = false;
             startAppSequence();
+        }
+
+        if (passThrough && !sequenceRunning) {
+            forwardToLauncher(); // очереди нет или она уже выполнена (например, нажали Home)
         }
 
         rescheduleHealth();
@@ -303,6 +329,7 @@ public class MainActivity extends Activity {
         pullRefresh = prefs.getBoolean(Prefs.PULL_REFRESH, true);
         fileSettingsChanged = applyFileSettings();
         launchApp = prefs.getString(Prefs.LAUNCH_APP, "").trim();
+        forwardApp = prefs.getString(Prefs.FORWARD_APP, "").trim();
     }
 
     private void reloadNow() {
@@ -507,11 +534,17 @@ public class MainActivity extends Activity {
         if (items.isEmpty()) {
             return;
         }
+        sequenceRunning = true;
         final int delay = Math.max(0, Prefs.getInt(prefs, Prefs.LAUNCH_DELAY, Prefs.DEF_LAUNCH_DELAY));
         final int[] state = {0, 0}; // индекс следующего пункта, число запущенных без ошибки
         final Runnable done = () -> {
             prefs.edit().putString(Prefs.LAST_APPS,
                     System.currentTimeMillis() + "|" + state[1] + "|" + items.size()).commit();
+            sequenceRunning = false;
+            if (url.length() == 0 && forwardApp.length() > 0 && !manualLaunch) {
+                forwardToLauncher(); // режим передачи управления: вместо возврата киоска запускаем лаунчер
+                return;
+            }
             Intent back = new Intent(this, MainActivity.class);
             back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             try {
@@ -537,6 +570,20 @@ public class MainActivity extends Activity {
             }), item.pause * 1000L);
         };
         handler.postDelayed(next[0], 1000);
+    }
+
+    /**
+     * Режим передачи управления (адрес страницы не задан): запускает выбранный лаунчер и закрывает окно киоска.
+     * Следующее нажатие Home снова придёт сюда и будет передано лаунчеру.
+     */
+    private void forwardToLauncher() {
+        try {
+            startActivity(AppUtil.homeIntent(getPackageManager(), forwardApp));
+        } catch (Exception e) {
+            showPage(getString(R.string.err_no_url_title), getString(R.string.err_forward));
+            return; // лаунчер удалён или не запускается: остаёмся на экране с подсказкой
+        }
+        finish();
     }
 
     private void openSettings() {
